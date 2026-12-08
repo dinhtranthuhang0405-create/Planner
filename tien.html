@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sổ Thu Chi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f5f2;color:#25252b;font:15px/1.5 system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:12px}
+h1{font:500 28px Georgia,serif;margin:6px 0}h2{font-size:17px;margin:0 0 8px}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:12px;border:1px solid #e2dfd9;background:#fff;padding:0 12px}
+button{cursor:pointer}.main{background:#25252b;color:#fff;border:0}
+nav{display:flex;gap:6px;overflow-x:auto;padding:6px 0}
+nav button{white-space:nowrap}nav [aria-pressed=true]{background:#25252b;color:#fff}
+.card{background:#fff;border-radius:16px;padding:14px;margin:10px 0}
+.green{background:#dcefe2}.pink{background:#fadfe3}.yellow{background:#fcefc8}.blue{background:#dde9f8}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0}
+.big{font-size:21px;font-weight:700}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee}
+.row>span:first-child{min-width:0;overflow-wrap:anywhere}
+small{color:#5d5d66;display:block}
+form{display:grid;gap:8px}label{display:grid;gap:3px;font-weight:600}
+progress{width:100%;height:10px;accent-color:#5a8f6e}
+#msg{background:#fcefc8;border-radius:12px;padding:8px 12px}#msg:empty{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Sổ Thu Chi</h1>
+<nav id="nav"></nav>
+<div id="msg" role="status"></div>
+<div id="view"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+<script>
+const KEY='finance-v1',$=id=>document.getElementById(id);
+const EMPTY=()=>({app:'finance',version:1,set:{cash:0,reserve:0,debt:0,pay:0,income:0,fixed:0,meet:4,family:0,after:true},jars:[{id:'reserve',name:'Dự phòng',pct:10},{id:'big',name:'Mục tiêu lớn',pct:40},{id:'fun',name:'Ăn uống · cà phê · đi chơi',pct:15},{id:'beauty',name:'Mỹ phẩm · skincare',pct:7},{id:'style',name:'Quần áo',pct:5},{id:'shoes',name:'Giày dép · túi · phụ kiện',pct:4},{id:'exam',name:'Lệ phí thi · khoá học',pct:8},{id:'book',name:'Sách · đồ dùng học',pct:3},{id:'care',name:'Tóc · nail · đồ cá nhân',pct:3},{id:'health',name:'Sức khoẻ · khám răng',pct:2},{id:'gift',name:'Quà · sinh nhật · lễ Tết',pct:2},{id:'other',name:'Khác',pct:1}],tx:[],students:[],goals:[],backup:''});
+let S=EMPTY(),broken=false;
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(EMPTY(),JSON.parse(r))}catch(e){broken=true}
+// chuyển dữ liệu bản cũ: món cũ vào hũ "Mục tiêu lớn"
+function migrate(){
+  // ai còn để tỉ lệ mặc định cũ thì nâng lên danh sách mới, tiền trong hũ giữ nguyên
+  if(S.jars.map(j=>j.id+j.pct).join()==='reserve10,big45,fun20,beauty10,style10,other5')S.jars=EMPTY().jars;
+  if(!S.jars.some(j=>j.id==='big'))S.jars.push({id:'big',name:'Mục tiêu lớn',pct:0});
+  S.goals.forEach(g=>{if(!g.j){S.tx.forEach(t=>{if(t.k==='save'&&t.c===g.id)t.c='big'});if(g.done)S.tx.forEach(t=>{if(t.k==='save'&&t.c==='big'&&t.a<0&&t.n==='dùng để mua')t.a=0});g.j='big'}});
+}
+migrate();
+let tab='home';
+const save=()=>{try{if(broken)throw 0;localStorage.setItem(KEY,JSON.stringify(S))}catch(e){say('Chưa lưu được trên máy này. Đừng đóng trang, hãy tải bản sao lưu.')}render()};
+const say=t=>$('msg').textContent=t;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const ym=()=>today().slice(0,7);
+const fmt=n=>Math.round(n).toLocaleString('vi-VN')+'đ';
+// hiểu "6tr", "1,5tr", "150k", "6.000.000"
+function money(v){
+  let s=String(v).trim().toLowerCase().replace(/\s|đ/g,'');if(!s)return 0;
+  const m=s.match(/^(\d+(?:[.,]\d+)?)(tr|k)$/);
+  if(m)return Math.round(parseFloat(m[1].replace(',','.'))*(m[2]==='tr'?1e6:1e3));
+  s=s.replace(/[.,]/g,'');return /^\d+$/.test(s)?+s:NaN;
+}
+const CATS=['Thiết yếu (nhà, xăng, điện thoại…)','Ăn uống · cà phê · đi chơi','Shopping · mỹ phẩm','Trả nợ ngân hàng','Gửi mẹ · học phí em','Xây nhà','Học tập · sách','Khác'];
+const sum=f=>S.tx.filter(f).reduce((a,t)=>a+t.a,0);
+const cash=()=>S.set.cash+sum(t=>t.k==='in')-sum(t=>t.k==='out');
+const debt=()=>Math.max(0,S.set.debt-sum(t=>t.k==='out'&&t.c===CATS[3]));
+const MUST=[CATS[0],CATS[3],CATS[4]];
+const bal=id=>(id==='reserve'?S.set.reserve:0)+sum(t=>t.k==='save'&&t.c===id)-sum(t=>t.k==='out'&&t.c===id);
+const free=()=>cash()-S.jars.reduce((a,j)=>a+bal(j.id),0);
+const familyOn=()=>{const f=S.goals.find(g=>g.j==='big');return !S.set.after||(debt()<=0&&(!f||f.done))};
+const monthOut=c=>sum(t=>t.k==='out'&&t.c===c&&t.d.startsWith(ym()));
+const mustLeft=()=>{const c=S.set;return Math.max(0,c.fixed-monthOut(CATS[0]))+Math.max(0,Math.min(debt(),c.pay-monthOut(CATS[3])))+(familyOn()?Math.max(0,c.family-monthOut(CATS[4])):0)};
+const pctSum=()=>S.jars.reduce((a,j)=>a+j.pct,0);
+function shares(total){let used=0;return S.jars.map((j,i)=>{const a=i===S.jars.length-1?total-used:Math.floor(total*j.pct/100);used+=a;return [j,a]})}
+
+function el(tag,p,...kids){const e=Object.assign(document.createElement(tag),p||{});e.append(...kids.filter(k=>k!=null));return e}
+const card=(cls,...k)=>el('div',{className:'card '+cls},...k);
+const stat=(cls,label,val,note)=>card(cls,el('small',{textContent:label}),el('div',{className:'big',textContent:val}),note?el('small',{textContent:note}):null);
+const row=(a,sub,...right)=>el('div',{className:'row'},el('span',{},a,el('small',{textContent:sub})),el('span',{},...right));
+const btn=(t,fn,cls)=>el('button',{type:'button',textContent:t,className:cls||'',onclick:fn});
+// xoá cần bấm 2 lần
+const delBtn=fn=>{let n=0;const b=btn('Xoá',()=>{if(!n++){b.textContent='Chắc chưa?';return}fn()});return b};
+function field(label,type,value,opts){
+  let i;if(opts){i=el('select',{});opts.forEach(([v,t])=>i.append(el('option',{value:v,textContent:t})))}else i=el('input',{type});
+  if(value!=null)i.value=value;return [el('label',{},label,i),i];
+}
+function form(title,fields,onOk,okText){
+  const f=el('form',{},el('h2',{textContent:title}),...fields.map(x=>x[0]),el('button',{className:'main',textContent:okText||'Lưu'}));
+  f.onsubmit=e=>{e.preventDefault();say('');onOk(fields.map(x=>x[1]))};return card('',f);
+}
+const need=(v)=>{const n=money(v);if(!(n>0)){say('Số tiền chưa đúng. Ví dụ: 150k, 1,5tr hoặc 2000000.');return null}return n};
+
+// dự đoán từng tháng
+function avgIncome(){
+  const by={};S.tx.filter(t=>t.k==='in'&&t.d.slice(0,7)<ym()).forEach(t=>by[t.d.slice(0,7)]=(by[t.d.slice(0,7)]||0)+t.a);
+  const v=Object.keys(by).sort().slice(-3).map(k=>by[k]);return v.length?v.reduce((a,b)=>a+b)/v.length:0;
+}
+function plan(income){
+  const c=S.set,pot={},when={};S.jars.forEach(j=>pot[j.id]=Math.max(0,bal(j.id)));
+  let d=debt(),debtWhen=d?null:'now';
+  const open=S.goals.filter(g=>!g.done),first=S.goals.find(g=>g.j==='big');
+  const buy=label=>S.jars.forEach(j=>{for(const g of open.filter(x=>x.j===j.id)){if(when[g.id])continue;if(pot[j.id]<g.price)break;pot[j.id]-=g.price;when[g.id]=label}});
+  buy('now');
+  const now=new Date();
+  for(let m=1;m<=120;m++){
+    const date=new Date(now.getFullYear(),now.getMonth()+m,1),label=`${date.getMonth()+1}/${date.getFullYear()}`;
+    let a=Math.max(0,income-c.fixed);
+    if(d>0){const p=Math.min(d,a,c.pay||a);d-=p;a-=p;if(d<=0)debtWhen=label}
+    if(!c.after||(d<=0&&(!first||first.done||when[first.id])))a-=Math.min(a,c.family);
+    S.jars.forEach(j=>pot[j.id]+=a*j.pct/100);
+    buy(label);
+  }
+  return {when,debtWhen};
+}
+const whenText=w=>w==='now'?'đã đủ':w?'khoảng tháng '+w:'chưa đủ trong 10 năm tới';
+
+const V={};
+V.home=()=>{
+  const c=S.set,m=ym(),got=sum(t=>t.k==='in'&&t.d.startsWith(m)),income=c.income||avgIncome(),out=[];
+  if(!income)out.push(card('yellow','Bắt đầu: vào Cài đặt nhập số tiền đang có, nợ, thu nhập mỗi tháng. Rồi xem tỉ lệ các hũ.'));
+  out.push(el('div',{className:'grid'},stat('blue','Tiền đang có',fmt(cash()),'Chưa chia vào hũ: '+fmt(free())),stat('yellow','Thu tháng này',fmt(got)),stat('pink','Nợ còn lại',fmt(debt())),stat('green','Quỹ dự phòng',fmt(bal('reserve')))));
+  const need_=mustLeft(),can=Math.max(0,free()-need_);
+  const amt=field('Số tiền đem chia','text',can);
+  const preview=el('div',{});
+  const show=()=>{const v=money(amt[1].value);preview.replaceChildren(...(v>0?shares(v).map(([j,a])=>row(j.name,j.pct+'%',fmt(a))):[]))};
+  amt[1].oninput=show;show();
+  const split=form('Chia tiền vào hũ',[amt],()=>{
+    const v=need(amt[1].value);if(!v)return;
+    if(pctSum()!==100){say('Tổng phần trăm các hũ phải đúng 100%. Sửa ở mục Hũ.');return}
+    if(v>free()){say('Số này nhiều hơn tiền chưa chia.');return}
+    shares(v).forEach(([j,a])=>{if(a)S.tx.push({id:uid(),k:'save',c:j.id,a,d:today(),n:'chia tiền'})});save();say('Đã chia vào các hũ.')},'Chia');
+  split.firstChild.insertBefore(el('small',{textContent:`Đã chừa ${fmt(need_)} cho khoản bắt buộc còn lại trong tháng.`}),split.firstChild.lastChild);
+  split.append(preview);out.push(split);
+  const fun=bal('fun');
+  if(S.jars.some(j=>j.id==='fun'))out.push(card('',el('h2',{textContent:'Đi chơi với bạn'}),row(`Mỗi lần hẹn (${c.meet} lần/tháng)`,`Khoảng ${Math.round(30/Math.max(1,c.meet))} ngày gặp một lần · hũ còn ${fmt(fun)}`,fmt(Math.max(0,fun)/Math.max(1,c.meet)))));
+  if(income){
+    const p=plan(income),low=plan(income*.7),box=card('',el('h2',{textContent:'Dự đoán nếu mỗi tháng thu '+fmt(income)}));
+    if(c.debt)box.append(row('Hết nợ',`Tháng thu ít (−30%): ${whenText(low.debtWhen)}`,whenText(p.debtWhen)));
+    S.goals.filter(g=>!g.done).forEach(g=>box.append(row(g.name,`Tháng thu ít (−30%): ${whenText(low.when[g.id])}`,whenText(p.when[g.id]))));
+    out.push(box);
+  }
+  const unpaid=S.students.filter(s=>!paid(s));
+  if(unpaid.length)out.push(card('yellow',el('h2',{textContent:'Học phí chưa thu tháng này'}),...unpaid.map(s=>row(s.name,'Hạn ngày '+s.day+(new Date().getDate()>s.day?' · đã quá hạn':''),fmt(s.fee)))));
+  if(S.backup.slice(0,7)!==m&&S.tx.length)out.push(card('pink','Tháng này chưa sao lưu. ',btn('Tải bản sao lưu',backup)));
+  return out;
+};
+V.tx=()=>{
+  const kind=field('Loại',null,'out',[['out','Chi'],['in','Thu'],['save','Bỏ thêm vào hũ'],['take','Rút khỏi hũ']]);
+  const cat=field('Nhóm',null,null,[]),amt=field('Số tiền (vd 150k, 1,5tr)','text'),date=field('Ngày','date',today()),note=field('Ghi chú','text');
+  const fill=()=>{const k=kind[1].value;const jars=S.jars.map(j=>[j.id,'Hũ: '+j.name]);const list=k==='out'?MUST.map(c=>[c,'Bắt buộc: '+c]).concat(jars):k==='in'?[['Lương / học phí','Lương / học phí'],['Thu khác','Thu khác']]:jars;cat[1].replaceChildren(...list.map(([v,t])=>el('option',{value:v,textContent:t})))};
+  fill();kind[1].onchange=fill;
+  const add=form('Ghi một khoản',[kind,cat,amt,date,note],()=>{
+    const a=need(amt[1].value);if(!a||!date[1].value)return;const k=kind[1].value;
+    S.tx.push({id:uid(),k:k==='take'?'save':k,c:cat[1].value,a:k==='take'?-a:a,d:date[1].value,n:note[1].value.trim()});save();say('Đã ghi.')});
+  const name=c=>(S.jars.find(j=>j.id===c)||{}).name||c;
+  const list=card('',el('h2',{textContent:'Lịch sử'}),...[...S.tx].filter(t=>t.a!==0).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,100).map(t=>row(name(t.c)+(t.n?' · '+t.n:''),t.d.split('-').reverse().join('/'),(t.k==='in'?'+':t.k==='out'?'−':'↪ ')+fmt(t.a)+' ',delBtn(()=>{S.tx=S.tx.filter(x=>x!==t);save()}))));
+  return [add,list];
+};
+const paid=s=>S.tx.some(t=>t.k==='in'&&t.s===s.id&&t.m===ym());
+V.students=()=>{
+  const list=card('',el('h2',{textContent:'Học phí tháng '+(new Date().getMonth()+1)}),...[...S.students].sort((a,b)=>a.day-b.day).map(s=>row(s.name,`Ngày ${s.day} · ${fmt(s.fee)}`,
+    paid(s)?'Đã đóng ✓ ':btn('Đã đóng',()=>{S.tx.push({id:uid(),k:'in',c:'Lương / học phí',a:s.fee,d:today(),n:s.name,s:s.id,m:ym()});save()},'main'),' ',delBtn(()=>{S.students=S.students.filter(x=>x!==s);save()}))));
+  const add=form('Thêm học viên',[field('Tên','text'),field('Học phí mỗi tháng','text'),field('Ngày đóng (1–31)','number')],([n,f,d])=>{
+    const fee=need(f.value),day=+d.value;if(!fee)return;if(!n.value.trim()||!(day>=1&&day<=31)){say('Nhập tên và ngày từ 1 đến 31.');return}
+    S.students.push({id:uid(),name:n.value.trim(),fee,day});save()});
+  return [list,add];
+};
+V.goals=()=>{
+  const p=plan(S.set.income||avgIncome()),out=[];
+  out.push(card(pctSum()===100?'green':'pink',`Tổng tỉ lệ: ${pctSum()}% ${pctSum()===100?'✓':'(cần đúng 100%)'}`));
+  S.jars.forEach(j=>{
+    const b=bal(j.id),pct=el('input',{type:'number',min:0,max:100,value:j.pct,ariaLabel:'Phần trăm hũ '+j.name});
+    pct.style.width='80px';
+    pct.onchange=()=>{const v=Math.round(+pct.value);if(!(v>=(j.id==='reserve'?5:0)&&v<=100)){say(j.id==='reserve'?'Dự phòng tối thiểu 5%.':'Nhập từ 0 đến 100.');pct.value=j.pct;return}j.pct=v;save()};
+    const mine=S.goals.filter(g=>g.j===j.id),box=card('',el('div',{className:'row'},el('span',{},el('h2',{textContent:j.name}),el('small',{textContent:'Đang có '+fmt(b)})),el('span',{},pct,' %')));
+    mine.filter(g=>!g.done).forEach((g,i,arr)=>box.append(
+      el('div',{textContent:`${g.name} · ${fmt(g.price)}`}),
+      el('small',{textContent:(i===0?(b>=g.price?'Đủ tiền rồi':`Còn thiếu ${fmt(g.price-b)}`):'Chờ món phía trên')+' · dự đoán: '+whenText(p.when[g.id])}),
+      el('progress',{max:g.price,value:i===0?Math.max(0,b):0}),
+      el('div',{},btn('Đã mua',()=>{if(bal(j.id)<g.price){say('Hũ này chưa đủ tiền.');return}S.tx.push({id:uid(),k:'out',c:j.id,a:g.price,d:today(),n:g.name});g.done=true;save()}),' ',
+        i?btn('Ưu tiên lên',()=>{const a=S.goals.indexOf(g),z=S.goals.indexOf(arr[i-1]);[S.goals[a],S.goals[z]]=[S.goals[z],S.goals[a]];save()}):null,' ',delBtn(()=>{S.goals=S.goals.filter(x=>x!==g);save()}))));
+    const done=mine.filter(g=>g.done);
+    if(done.length)box.append(el('small',{textContent:'Đã mua ✓ '+done.map(g=>g.name).join(', ')}));
+    if(!['reserve','big','fun'].includes(j.id))box.append(delBtn(()=>{if(mine.some(g=>!g.done)){say('Xoá hoặc mua hết món trong hũ trước.');return}if(b<0){say('Hũ đang âm, bỏ thêm tiền trước khi xoá.');return}
+      if(b>0)S.tx.push({id:uid(),k:'save',c:j.id,a:-b,d:today(),n:'xoá hũ '+j.name});S.jars=S.jars.filter(x=>x!==j);save()}));
+    out.push(box);
+  });
+  const jarSel=field('Lấy tiền từ hũ',null,'big',S.jars.filter(j=>j.id!=='reserve').map(j=>[j.id,j.name]));
+  out.push(form('Thêm món muốn mua',[field('Tên món','text'),field('Giá','text'),jarSel],([n,v,j])=>{
+    const price=need(v.value);if(!price||!n.value.trim())return;S.goals.push({id:uid(),name:n.value.trim(),price,j:j.value});save()},'Thêm'));
+  out.push(form('Thêm hũ mới',[field('Tên hũ','text')],([n])=>{if(!n.value.trim())return;S.jars.push({id:uid(),name:n.value.trim(),pct:0});save();say('Đã thêm hũ 0%. Chỉnh lại tỉ lệ cho đủ 100%.')},'Thêm'));
+  return out;
+};
+V.set=()=>{
+  const c=S.set,defs=[['cash','Tiền đang có lúc bắt đầu (gồm cả dự phòng)'],['reserve','Trong đó, quỹ dự phòng'],['debt','Nợ ngân hàng lúc bắt đầu'],['pay','Muốn trả nợ mỗi tháng (0 = dồn hết vào nợ)'],['income','Thu nhập dự kiến mỗi tháng (0 = lấy trung bình 3 tháng)'],['fixed','Chi thiết yếu mỗi tháng'],['family','Gửi mẹ + học phí em mỗi tháng']];
+  const pct=[['meet','Số lần hẹn bạn mỗi tháng']];
+  const fs=defs.map(([k,l])=>field(l,'text',c[k])).concat(pct.map(([k,l])=>field(l,'number',c[k])));
+  const after=field('Khi nào bắt đầu gửi mẹ?',null,c.after?'1':'0',[['1','Sau khi hết nợ và đủ tiền cho mục tiêu số 1'],['0','Gửi ngay từ bây giờ']]);
+  return [form('Cài đặt',fs.concat([after]),()=>{
+    const n={...c};
+    for(let i=0;i<fs.length;i++){const k=(i<defs.length?defs[i]:pct[i-defs.length])[0],v=i<defs.length?money(fs[i][1].value||0):+fs[i][1].value;if(!(v>=0)){say('Có ô nhập chưa đúng.');return}n[k]=v}
+    n.after=after[1].value==='1';S.set=n;save();say('Đã lưu cài đặt.')}),
+    card('',el('h2',{textContent:'Sao lưu'}),btn('Tải bản sao lưu',backup),' ',btn('Khôi phục từ file',()=>$('file').click()))];
+};
+function backup(){
+  S.backup=today();
+  const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:`so-thu-chi-${today()}.json`});a.click();save();
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(j.app!=='finance'||!Array.isArray(j.tx)||!Array.isArray(j.goals)||!Array.isArray(j.students))throw 0;S=Object.assign(EMPTY(),j);migrate();broken=false;save();say('Đã khôi phục.')}
+  catch(err){say('File này không phải bản sao lưu của Sổ Thu Chi.')}
+};
+const TABS=[['home','Tổng quan'],['tx','Thu chi'],['students','Học viên'],['goals','Hũ & món'],['set','Cài đặt']];
+function render(){
+  $('nav').replaceChildren(...TABS.map(([k,t])=>{const b=btn(t,()=>{tab=k;say('');render()});b.setAttribute('aria-pressed',tab===k);return b}));
+  $('view').replaceChildren(...V[tab]());
+}
+render();
+if(broken)say('Không đọc được dữ liệu đã lưu. Hãy khôi phục từ bản sao lưu.');
+</script>
+</body>
+</html>
