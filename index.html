@@ -39,8 +39,7 @@ header::after{content:"";position:absolute;inset:8px;border:1px solid color-mix(
 select.glass option{color:#222}
 #range{font-size:40px;line-height:1.15}
 #theme{color:var(--gold);font-weight:600;margin:6px 0 12px}
-#focus{width:100%;resize:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:12px 14px;color:#f6f1e6;font:italic 17px "Playfair Display",Georgia,serif}
-#focus::placeholder{color:#d5d3cc}
+#quote{margin:0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:14px 16px;font:italic 19px/1.5 "Playfair Display",Georgia,serif;color:#f6f1e6}
 .prog{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
 #ring{width:54px;height:54px;border-radius:50%}
 #pct{font-size:20px;font-weight:600}
@@ -57,7 +56,7 @@ select.glass option{color:#222}
   <h1 id="range"></h1>
   <div id="weekno"></div>
   <div id="theme"></div>
-  <textarea id="focus" rows="2" aria-label="Trọng tâm tuần này" placeholder="Từng việc một thôi. Viết trọng tâm tuần này…"></textarea>
+  <p id="quote"></p>
   <div class="prog">
     <div id="ring"></div>
     <div><div id="pct">0%</div><div id="count"></div></div>
@@ -206,7 +205,6 @@ function render(){
   $('theme').textContent='● '+T[0];
   $('month').value=`${th.getFullYear()}-${m}`;
   const w=W();
-  if(document.activeElement!==$('focus'))$('focus').value=w.focus;
   if(document.activeElement!==$('goals'))$('goals').value=docs.goals?docs.goals.text:DEFGOALS;
   let total=0,done=0;
   for(let i=0;i<7;i++)for(const x of itemsFor(i))if(x.c!=='life'){total++;if(w.done[i+':'+x.id])done++}
@@ -227,7 +225,7 @@ function render(){
     return el('div',{className:'item'+(w.done[key]?' done':'')+(isToday&&hm>=x.s&&hm<x.e?' now':'')},chk,btn);
   }));
   if(!list.length)$('list').append(el('p',{textContent:'Chưa có việc nào trong nhóm này.'}));
-  for(const id of['add','saveGoals','import','focus','goals'])$(id).disabled=!ready;
+  for(const id of['add','saveGoals','import','goals'])$(id).disabled=!ready;
 }
 let snowing=false;
 function snow(on){
@@ -272,7 +270,15 @@ $('prev').onclick=()=>{week=addD(week,-7);render()};
 $('next').onclick=()=>{week=addD(week,7);render()};
 $('now').onclick=()=>{week=monday(new Date());day=(new Date().getDay()+6)%7;render()};
 $('calm').onclick=()=>{calm=!calm;try{localStorage.setItem('planner-calm',calm?'1':'0')}catch(e){}render()};
-$('focus').onchange=()=>{const w=W();w.focus=$('focus').value;put(wid(),w)};
+const QUOTES=['I am becoming the person I work for.','My effort today is my freedom tomorrow.','I can do hard things.','Slow progress is still progress.','The offer I want is on its way to me.','I show up, even on low days.','Discipline first, motivation will follow.','One more page. One step closer.','I trust my own pace.','My future self is already proud.','Good results are looking for me.','Start now, perfect later.','今天的努力，是明天的底气。','我可以，我一定行。','慢慢来，但不要停。','每天进步一点点。','你比自己想的更厉害。','现在不拼，什么时候拼？','我想要的，都在向我走来。','坚持下去，答案会出现。','别怕难，难才值得。','先开始，再变好。','稳住，我能赢。','好运和实力都站在我这边。'];
+function newQuote(){
+  let last=-1;try{last=+localStorage.getItem('planner-quote')}catch(e){}
+  let i=Math.floor(Math.random()*QUOTES.length);if(i===last)i=(i+1)%QUOTES.length;
+  try{localStorage.setItem('planner-quote',i)}catch(e){}
+  $('quote').textContent=QUOTES[i];
+}
+newQuote();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)newQuote()});
 $('saveGoals').onclick=()=>{put('goals',{text:$('goals').value});$('saveGoals').textContent='Đã lưu';setTimeout(()=>$('saveGoals').textContent='Lưu mốc mục tiêu',1500)};
 
 // ---------- sao lưu ----------
