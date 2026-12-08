@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sổ Kế Hoạch Tuần</title>
+<meta name="claude:search" content="Sổ kế hoạch tuần (weekly planner) bằng tiếng Việt để xem, đánh dấu và sửa lịch học hằng ngày. Có theme đổi theo tháng, màu nhấn đổi theo tuần, đèn Noel và tuyết rơi vào tháng 12, danh sách mốc mục tiêu và sao lưu dữ liệu.">
+<style>
+:root{--hero:#10261f;--hero2:#1d3a2f;--gold:#e3c47c;--acc:#cfe8d8;--bg:#f6f5f2;--card:#fff;--ink:#1d1d22;--mut:#66666f;--line:#e5e3de}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Be Vietnam Pro",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer;min-height:44px}
+button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:760px;margin:0 auto;position:relative;z-index:1}
+h1,h2,.serif{font-family:"Playfair Display",Georgia,serif;font-weight:500;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;1,400&display=swap">
+</head>
+<body>
+<style>
+#bgart{position:fixed;right:-20px;bottom:-10px;width:min(90vw,520px);opacity:.13;z-index:0;pointer-events:none}
+</style>
+<svg id="bgart" viewBox="0 0 380 200" aria-hidden="true"></svg>
+<div class="wrap">
+<style>
+header{background:linear-gradient(160deg,var(--hero),var(--hero2));color:#f6f1e6;padding:18px 18px 22px;position:relative;overflow:hidden;border-radius:0 0 18px 18px}
+header>*{position:relative}
+header::after{content:"";position:absolute;inset:8px;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);border-radius:10px;pointer-events:none}
+#art,#snow{position:absolute;pointer-events:none}
+#art{right:0;bottom:0;width:62%;max-width:380px;opacity:.85}
+#snow{inset:0}
+.flake{position:absolute;top:-8px;border-radius:50%;background:#fff;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(520px)}}
+.nav{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.glass{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:0 16px;color:#f6f1e6;backdrop-filter:blur(4px)}
+select.glass option{color:#222}
+#range{font-size:40px;line-height:1.15}
+#theme{color:var(--gold);font-weight:600;margin:6px 0 12px}
+#focus{width:100%;resize:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:12px 14px;color:#f6f1e6;font:italic 17px "Playfair Display",Georgia,serif}
+#focus::placeholder{color:#d5d3cc}
+.prog{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+#ring{width:54px;height:54px;border-radius:50%}
+#pct{font-size:20px;font-weight:600}
+</style>
+<header>
+  <div id="snow"></div><svg id="art" viewBox="0 0 380 200" aria-hidden="true"></svg>
+  <h2>Sổ Kế Hoạch Tuần</h2>
+  <div class="nav">
+    <button class="glass" id="prev" aria-label="Tuần trước">‹</button>
+    <button class="glass" id="now">Tuần này</button>
+    <button class="glass" id="next" aria-label="Tuần sau">›</button>
+    <select class="glass" id="month" aria-label="Chọn tháng"></select>
+  </div>
+  <h1 id="range"></h1>
+  <div id="weekno"></div>
+  <div id="theme"></div>
+  <textarea id="focus" rows="2" aria-label="Trọng tâm tuần này" placeholder="Từng việc một thôi. Viết trọng tâm tuần này…"></textarea>
+  <div class="prog">
+    <div id="ring"></div>
+    <div><div id="pct">0%</div><div id="count"></div></div>
+    <button class="glass" id="calm">Chế độ yên tĩnh</button>
+  </div>
+</header>
+<style>
+#status{margin:10px 12px 0;padding:8px 12px;border-radius:10px;background:#fff3d6;font-size:13px}
+#status:empty{display:none}
+.row{display:flex;gap:6px;overflow-x:auto;padding:10px 12px 0}
+.chip{border:0;border-radius:12px;background:var(--card);padding:0 14px;white-space:nowrap;color:var(--mut);font-weight:500}
+.chip[aria-pressed=true]{background:#17171b;color:#fff}
+#days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.day{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px 0}
+.day b{display:block;font-size:18px}
+.day[aria-pressed=true]{background:#17171b;color:#fff}
+.day.today{border:2px solid var(--gold)}
+</style>
+<div id="status" role="status"></div>
+<div class="row" id="filters"></div>
+<div class="row" id="days"></div>
+<style>
+main{padding:12px}
+.item{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;margin-bottom:8px;padding:6px 8px;border:1px solid var(--line)}
+.item.now{background:var(--acc)}
+.item input{width:24px;height:24px;accent-color:#2f6b4f;flex:none;margin:0 4px}
+.item button{flex:1;text-align:left;border:0;background:none;padding:6px 0;min-width:0}
+.item small{display:block;color:var(--mut)}
+.item.done span{text-decoration:line-through;opacity:.55}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.primary{background:#17171b;color:#fff;border:0;border-radius:12px;padding:0 18px}
+.ghost{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 16px}
+section.box{margin:0 12px 14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+#goals{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:var(--bg)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<main><div id="list"></div><button class="primary" id="add">+ Thêm việc</button></main>
+<section class="box"><h2>Mốc mục tiêu</h2>
+  <textarea id="goals" rows="11" aria-label="Mốc mục tiêu"></textarea>
+  <button class="ghost" id="saveGoals">Lưu mốc mục tiêu</button>
+</section>
+<section class="box"><h2>Sao lưu</h2>
+  <p>Mỗi tháng nên tải một bản sao lưu về máy.</p>
+  <div class="tools"><button class="ghost" id="export">Tải bản sao lưu</button><button class="ghost" id="import">Khôi phục từ file</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+</section>
+</div>
+<style>
+dialog{border:0;border-radius:18px;width:min(94vw,420px);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog label{display:block;margin:10px 0 4px;font-weight:500}
+dialog input[type=text],dialog input[type=time],dialog select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#dayPick{display:flex;flex-wrap:wrap;gap:10px}
+#dayPick label{font-weight:400;margin:0;min-height:32px}
+</style>
+<dialog id="dlg"><form id="form">
+  <h2 id="dtitle"></h2>
+  <label for="f_t">Nội dung</label><input type="text" id="f_t" required maxlength="120">
+  <div class="two"><div><label for="f_s">Bắt đầu</label><input type="time" id="f_s" required></div><div><label for="f_e">Kết thúc</label><input type="time" id="f_e" required></div></div>
+  <label for="f_c">Nhóm</label><select id="f_c"></select>
+  <div id="scopeBox"><label for="f_scope">Áp dụng</label><select id="f_scope"><option value="all">Lặp lại hằng tuần</option><option value="week">Chỉ tuần đang xem</option></select></div>
+  <label>Ngày</label><div id="dayPick"></div>
+  <p class="tools"><button class="primary">Lưu</button><button type="button" class="ghost" id="cancel">Huỷ</button><button type="button" class="ghost" id="del">Xoá</button></p>
+</form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const DN=['T2','T3','T4','T5','T6','T7','CN'];
+const CATS={zh:['Tiếng Trung','#d4616b'],ja:['Tiếng Nhật','#8b6fc0'],en:['IELTS','#4c86c6'],work:['Công việc / Dạy','#c9923a'],life:['Sinh hoạt','#8d9a91']};
+let n=0;const B=(s,e,t,c)=>({id:'b'+(n++),s,e,t,c});
+const DEF=[[],[],[],[],[],[],[]];
+const DEFGOALS='';
+// theme theo tháng: [tên, nền đậm, nền nhạt, hình]
+const TH=[['Pháo hoa năm mới','#171a3a','#2d2a5c','firework'],['Hoa đào ngày Tết','#4a1620','#762a36','blossom'],['Tháng của hoa','#3f1d3c','#69345f','blossom'],['Trời hoà bình','#12303f','#23566b','star'],['Mùa sen','#183a34','#35604f','lotus'],['Ngày hè thiếu nhi','#4a2c12','#7a4c20','star'],['Biển mùa hè','#0e3440','#176070','sea'],['Lễ Vu Lan','#3d1c2b','#653246','blossom'],['Trăng Trung Thu','#1b1d40','#3a3560','moon'],['Hoa tháng Mười','#43231a','#6e3d2b','blossom'],['Tri ân thầy cô','#1c2545','#34426f','star'],['Đèn Giáng Sinh','#10261f','#1d3a2f','tree']];
+const ACC=['#d5ecdd','#fbe0e0','#fcedc4','#dce9f8'];
+
+function drawArt(svg,k,color){
+  let h='';const c=(x,y,r,f)=>h+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${color||f}"/>`;
+  const L=['#e3c47c','#e3c47c','#e3c47c','#e5717a','#7fd09a','#8fb6ee'];
+  const flower=(x,y,r)=>{for(let i=0;i<5;i++){const a=i*1.257;c(x+Math.cos(a)*r,y+Math.sin(a)*r,r*.65,'#f0a9b8')}c(x,y,r*.45,'#fff1c4')};
+  if(k==='tree'){for(let r=0;r<14;r++){const w=6+r*6.5;for(let j=0;j<=r+2;j++){const x=290-w+2*w*j/(r+2);c(x+((r*7+j*13)%7)-3,38+r*10+((j*11)%6),(r+j)%4?2.2:3.6,L[(r*3+j*5)%6])}}c(290,24,7,'#ffe9a8');for(let y=178;y<198;y+=6){c(285,y,2,'#b98b5e');c(295,y,2,'#b98b5e')}for(let x=90;x<380;x+=12)c(x,198,1.4,'#e3c47c')}
+  if(k==='firework')for(const[x,y,R]of[[300,70,55],[215,135,32],[345,150,24]])for(let i=0;i<16;i++)for(let d=.4;d<=1;d+=.2)c(x+Math.cos(i*.393)*R*d,y+Math.sin(i*.393)*R*d,d*2.4,L[(i+R)%6])
+  if(k==='blossom')for(const[x,y,r]of[[320,60,14],[270,105,10],[345,140,17],[230,165,9],[290,180,11]])flower(x,y,r)
+  if(k==='star')for(let i=0;i<40;i++)c(140+(i*83)%235,15+(i*47)%175,1.5+(i%4),L[i%6])
+  if(k==='lotus'){for(let a=-60;a<=60;a+=30)h+=`<ellipse cx="295" cy="115" rx="15" ry="50" transform="rotate(${a} 295 165)" fill="${color||'#eea6bd'}" opacity=".75"/>`;h+=`<ellipse cx="295" cy="178" rx="75" ry="12" fill="${color||'#7fc09a'}"/>`}
+  if(k==='sea'){c(320,55,28,'#ffd98a');for(const y of[135,160,185])for(let x=130;x<380;x+=9)c(x,y+Math.sin(x/22)*8,2.6,'#9fe0e6')}
+  if(k==='moon'){c(310,70,40,'#ffe29a');for(let i=0;i<22;i++)c(150+(i*71)%220,20+(i*53)%170,1.4+(i%3),'#fff1c4')}
+  svg.innerHTML=h;
+}
+
+// ---------- dữ liệu ----------
+const pad=x=>String(x).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addD=(d,k)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+k);
+const monday=d=>addD(d,-((d.getDay()+6)%7));
+const LS='planner-v1';
+let docs={},db=null,ready=false,mode='loading',pending={},chain={};
+try{docs=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
+let week=monday(new Date()),day=(new Date().getDay()+6)%7,filter='all',calm=false,editing=null,drawn='';
+try{calm=localStorage.getItem('planner-calm')==='1'}catch(e){}
+const cache=()=>{try{localStorage.setItem(LS,JSON.stringify(docs))}catch(e){}};
+const status=t=>$('status').textContent=t;
+function put(id,data){
+  if(!ready)return;
+  docs[id]=data;cache();render();
+  if(!db)return;
+  pending[id]=(pending[id]||0)+1;
+  chain[id]=(chain[id]||Promise.resolve()).then(()=>db.doc(id).set(data)).then(()=>status(''),()=>status('Chưa lưu được lên tài khoản. Kiểm tra mạng rồi sửa lại một lần nữa.')).finally(()=>pending[id]--);
+}
+let base='';
+const wid=()=>'w'+iso(week);
+const W=()=>Object.assign({done:{},extra:[],focus:''},docs[wid()]);
+const OLD={};
+const tpl=i=>docs['day'+i]&&docs['day'+i].items?docs['day'+i].items.map(x=>({...x,t:OLD[x.t]||x.t})):DEF[i];
+const itemsFor=i=>tpl(i).map(x=>({...x,once:false})).concat(W().extra.filter(x=>x.d===i).map(x=>({...x,once:true}))).sort((a,b)=>a.s.localeCompare(b.s));
+
+async function connect(){
+  const local=()=>{mode='local';db=null;ready=true;status('Đang lưu trên máy này thôi (chưa kết nối được tài khoản). Hãy tải bản sao lưu.');render()};
+  if(!window.claude||!window.claude.use)return local();
+  const timer=setTimeout(()=>{if(!ready)status('Chưa tải được dữ liệu đã lưu nên tạm khoá chỉnh sửa. Hãy mở lại sau.')},10000);
+  try{
+    const d=await window.claude.use('db'),u=await window.claude.use('user');
+    const uid=d&&u&&await u.id();
+    if(!uid){clearTimeout(timer);return local()}
+    const col=d.collection('data/users/'+uid);
+    db={doc:k=>col.doc(k)};
+    col.onSnapshot(s=>{
+      if(s.metadata&&s.metadata.fromCache)return;
+      const next={};s.docs.forEach(x=>next[x.id]=JSON.parse(JSON.stringify(x.data())));
+      for(const k in pending)if(pending[k]>0)next[k]=docs[k];
+      docs=next;ready=true;mode='cloud';clearTimeout(timer);cache();status('');render();
+    },()=>status('Mất kết nối với dữ liệu đã lưu. Hãy mở lại trang.'));
+  }catch(e){status('Không mở được dữ liệu đã lưu. Hãy mở lại trang.')}
+}
+
+// ---------- hiển thị ----------
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function render(){
+  const th=addD(week,3),m=th.getMonth(),T=TH[m],end=addD(week,6);
+  const jan=monday(new Date(th.getFullYear(),0,4)),wn=Math.round((week-jan)/6048e5)+1;
+  const r=document.documentElement.style;
+  r.setProperty('--hero',T[1]);r.setProperty('--hero2',T[2]);r.setProperty('--acc',ACC[wn%4]);
+  if(drawn!==T[3]+m){drawn=T[3]+m;drawArt($('art'),T[3]);drawArt($('bgart'),T[3],T[2])}
+  snow(m===11&&!calm);
+  $('range').textContent=week.getMonth()===end.getMonth()?`${week.getDate()} – ${end.getDate()} tháng ${end.getMonth()+1}`:`${week.getDate()}/${week.getMonth()+1} – ${end.getDate()}/${end.getMonth()+1}`;
+  $('weekno').textContent=`Tuần ${wn}, ${th.getFullYear()}`;
+  $('theme').textContent='● '+T[0];
+  $('month').value=`${th.getFullYear()}-${m}`;
+  const w=W();
+  if(document.activeElement!==$('focus'))$('focus').value=w.focus;
+  if(document.activeElement!==$('goals'))$('goals').value=docs.goals?docs.goals.text:DEFGOALS;
+  let total=0,done=0;
+  for(let i=0;i<7;i++)for(const x of itemsFor(i))if(x.c!=='life'){total++;if(w.done[i+':'+x.id])done++}
+  const p=total?Math.round(done/total*100):0;
+  $('pct').textContent=p+'%';$('count').textContent=`${done}/${total} việc đã xong`;
+  $('ring').style.background=`radial-gradient(${T[1]} 56%,transparent 58%),conic-gradient(var(--gold) ${p}%,rgba(255,255,255,.18) 0)`;
+  $('calm').setAttribute('aria-pressed',calm);$('calm').textContent=calm?'Bật hiệu ứng':'Chế độ yên tĩnh';
+  $('filters').replaceChildren(...[['all','Tất cả'],...Object.entries(CATS).map(([k,v])=>[k,v[0]])].map(([k,t])=>{const b=el('button',{className:'chip',textContent:t,onclick:()=>{filter=k;render()}});b.setAttribute('aria-pressed',filter===k);return b}));
+  const today=iso(new Date());
+  $('days').replaceChildren(...DN.map((d,i)=>{const dt=addD(week,i),b=el('button',{className:'day'+(iso(dt)===today?' today':''),onclick:()=>{day=i;render()}},d,el('b',{textContent:dt.getDate()}));b.setAttribute('aria-pressed',day===i);return b}));
+  const now=new Date(),hm=pad(now.getHours())+':'+pad(now.getMinutes()),isToday=iso(addD(week,day))===today;
+  const list=itemsFor(day).filter(x=>filter==='all'||x.c===filter);
+  $('list').replaceChildren(...list.map(x=>{
+    const key=day+':'+x.id,cat=CATS[x.c]||CATS.life;
+    const chk=el('input',{type:'checkbox',checked:!!w.done[key],disabled:!ready,ariaLabel:'Đã xong: '+x.t,onchange:()=>{const nw=W();nw.done={...nw.done,[key]:chk.checked};put(wid(),nw)}});
+    const dot=el('i',{className:'dot'});dot.style.background=cat[1];
+    const btn=el('button',{type:'button',disabled:!ready,onclick:()=>openForm(x)},el('span',{textContent:x.t}),el('small',{},dot,`${x.s} – ${x.e==='23:59'?'00:00':x.e}${x.once?' · chỉ tuần này':''}`));
+    return el('div',{className:'item'+(w.done[key]?' done':'')+(isToday&&hm>=x.s&&hm<x.e?' now':'')},chk,btn);
+  }));
+  if(!list.length)$('list').append(el('p',{textContent:'Chưa có việc nào trong nhóm này.'}));
+  for(const id of['add','saveGoals','import','focus','goals'])$(id).disabled=!ready;
+}
+let snowing=false;
+function snow(on){
+  if(on===snowing)return;snowing=on;$('snow').replaceChildren();
+  if(on)for(let i=0;i<28;i++){const f=el('i',{className:'flake'}),s=2+i%4;f.style.cssText=`left:${(i*37)%100}%;width:${s}px;height:${s}px;opacity:${.35+(i%5)/10};animation-duration:${8+i%7}s;animation-delay:-${i%11}s`;$('snow').append(f)}
+}
+
+// ---------- sửa lịch ----------
+function openForm(x){
+  editing=x?{...x,d:day}:null;
+  $('dtitle').textContent=x?'Sửa việc':'Thêm việc';
+  $('f_t').value=x?x.t:'';$('f_s').value=x?x.s:'14:00';$('f_e').value=x?x.e:'15:00';$('f_c').value=x?x.c:'zh';
+  $('f_scope').value=x&&x.once?'week':'all';
+  $('scopeBox').hidden=!!x;$('del').hidden=!x;
+  [...$('dayPick').querySelectorAll('input')].forEach((c,i)=>{c.checked=i===day;c.disabled=!!x});
+  $('dlg').showModal();
+}
+function save(remove){
+  const x=editing,data={s:$('f_s').value,e:$('f_e').value,t:$('f_t').value.trim(),c:$('f_c').value};
+  if(!remove){if(data.e==='00:00')data.e='23:59';if(!data.t||data.e<=data.s){alertLine('Giờ kết thúc phải sau giờ bắt đầu và nội dung không để trống.');return}}
+  const days=x?[x.d]:[...$('dayPick').querySelectorAll('input')].map((c,i)=>c.checked?i:-1).filter(i=>i>=0);
+  if(!days.length){alertLine('Chọn ít nhất một ngày.');return}
+  const once=x?x.once:$('f_scope').value==='week';
+  const id=x?x.id:'u'+Date.now().toString(36);
+  if(once){const w=W();w.extra=w.extra.filter(e=>!(x&&e.id===x.id&&e.d===x.d));if(!remove)days.forEach(d=>w.extra.push({id,d,...data}));put(wid(),w)}
+  else days.forEach(d=>{let items=tpl(d).slice();const k=items.findIndex(e=>e.id===id);if(remove)items.splice(k,1);else if(k>=0)items[k]={id,...data};else items.push({id,...data});put('day'+d,{items})});
+  $('dlg').close();
+}
+function alertLine(t){$('dtitle').textContent=t}
+let armed=false;
+$('del').onclick=()=>{if(!armed){armed=true;$('del').textContent='Bấm lần nữa để xoá';return}save(true)};
+$('dlg').onclose=()=>{armed=false;$('del').textContent='Xoá'};
+$('form').onsubmit=e=>{e.preventDefault();save(false)};
+$('cancel').onclick=()=>$('dlg').close();
+$('add').onclick=()=>openForm(null);
+for(const[k,v]of Object.entries(CATS))$('f_c').append(el('option',{value:k,textContent:v[0]}));
+DN.forEach(d=>$('dayPick').append(el('label',{},el('input',{type:'checkbox'}),' '+d)));
+const base0=new Date();
+for(let k=-6;k<=36;k++){const d=new Date(base0.getFullYear(),base0.getMonth()+k,1);$('month').append(el('option',{value:`${d.getFullYear()}-${d.getMonth()}`,textContent:`Tháng ${d.getMonth()+1}/${d.getFullYear()}`}))}
+$('month').onchange=e=>{const[y,m]=e.target.value.split('-').map(Number);let d=monday(new Date(y,m,1));if(addD(d,3).getMonth()!==m)d=addD(d,7);week=d;day=0;render()};
+$('prev').onclick=()=>{week=addD(week,-7);render()};
+$('next').onclick=()=>{week=addD(week,7);render()};
+$('now').onclick=()=>{week=monday(new Date());day=(new Date().getDay()+6)%7;render()};
+$('calm').onclick=()=>{calm=!calm;try{localStorage.setItem('planner-calm',calm?'1':'0')}catch(e){}render()};
+$('focus').onchange=()=>{const w=W();w.focus=$('focus').value;put(wid(),w)};
+$('saveGoals').onclick=()=>{put('goals',{text:$('goals').value});$('saveGoals').textContent='Đã lưu';setTimeout(()=>$('saveGoals').textContent='Lưu mốc mục tiêu',1500)};
+
+// ---------- sao lưu ----------
+$('export').onclick=async()=>{
+  const all={...docs};for(let i=0;i<7;i++)all['day'+i]={items:tpl(i)};
+  const text=JSON.stringify({app:'planner',version:1,docs:all}),name=`so-ke-hoach-${iso(new Date())}.json`;
+  try{const dl=window.claude&&await window.claude.use('downloads');
+    if(dl)await dl.save({filename:name,data:text});
+    else{const a=el('a',{href:URL.createObjectURL(new Blob([text],{type:'application/json'})),download:name});a.click()}
+  }catch(e){status('Chưa tải được bản sao lưu.')}
+};
+$('import').onclick=()=>$('file').click();
+const okItem=x=>x&&['id','s','e','t','c'].every(k=>typeof x[k]==='string');
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());if(j.app!=='planner')throw 0;
+    const good=Object.entries(j.docs).filter(([k,v])=>/^day[0-6]$/.test(k)?Array.isArray(v.items)&&v.items.every(okItem):k==='goals'?typeof v.text==='string':/^w\d{4}-\d\d-\d\d$/.test(k)&&Array.isArray(v.extra||[]));
+    good.forEach(([k,v])=>put(k,v));status(`Đã khôi phục ${good.length} mục.`);
+  }catch(err){status('File này không phải bản sao lưu của sổ kế hoạch.')}
+};
+render();connect();
+setInterval(()=>{if(!$('dlg').open)render()},60000);
+</script>
+</body>
+</html>
